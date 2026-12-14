@@ -1,52 +1,25 @@
-name: Build AetherFlow KSign/ESign IPA
+name: Build AetherFlow KSign IPA
 on:
   workflow_dispatch:
-    inputs:
-      decrypted_roblox_ipa_url:
-        description: "Direct HTTPS link to a decrypted Roblox .ipa (optional)"
-        required: false
-        default: ""
   push:
     branches: [ main, master ]
-
 jobs:
   build-ios:
     runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
-
-      - name: Organize Flat Uploaded Files into include, src, scripts
-        run: |
-          mkdir -p include src scripts
-          mv -f *.hpp *.h include/ 2>/dev/null || true
-          mv -f *.cpp *.mm src/ 2>/dev/null || true
-          mv -f dump_offsets.py scripts/ 2>/dev/null || true
-
-      - name: Generate AetherFlow 1024x1024 + 180x180 + 120x120 Icons
-        run: |
-          python3 - << 'PY'
-          import os
-          from PIL import Image, ImageDraw
-
-          os.makedirs("assets", exist_ok=True)
-          def make_icon(path, size):
-              img = Image.new("RGBA", (size, size), (12, 15, 24, 255))
-              draw = ImageDraw.Draw(img)
-              for y in range(size):
-                  t = y / float(size - 1)
-                  draw.line([(0, y), (size, y)], fill=(int(10+14*t), int(14+22*t), int(26+44*t), 255))
-              cx, cy = size // 2, size // 2
-              ro, ri = int(size * 0.40), int(size * 0.34)
-              draw.ellipse([cx-ro, cy-ro, cx+ro, cy+ro], outline=(56, 189, 248, 255), width=max(4, size // 42))
-              draw.ellipse([cx-ri, cy-ri, cx+ri, cy+ri], outline=(99, 102, 241, 200), width=max(2, size // 96))
-              top_pt, left_pt, right_pt = (cx, int(size*0.21)), (int(size*0.27), int(size*0.74)), (int(size*0.73), int(size*0.74))
-              draw.polygon([top_pt, right_pt, (int(size*0.63), int(size*0.74)), (cx, int(size*0.38)), (int(size*0.37), int(size*0.74)), left_pt], fill=(240, 248, 255, 255))
-              draw.polygon([(cx, int(size*0.50)), (int(size*0.61), int(size*0.61)), (cx, int(size*0.72)), (int(size*0.39), int(size*0.61))], fill=(56, 189, 248, 255))
-              img.save(path, "PNG")
-
-          make_icon("assets/AppIcon1024.png", 1024)
-          make_icon("assets/AppIcon60x60@3x.png", 180)
-          make_icon("assets/AppIcon60x60@2x.png", 120)
-          PY
-
-      - name: Optional — Download & Verify Decrypted Roblox IPA +
+      - name: Organize Files
+        run: mkdir -p include src scripts assets && mv -f *.hpp *.h include/ 2>/dev/null || true && mv -f *.cpp *.mm src/ 2>/dev/null || true && mv -f dump_offsets.py scripts/ 2>/dev/null || true
+      - name: Generate Icon
+        run: python3 -c 'from PIL import Image, ImageDraw; img=Image.new("RGBA",(1024,1024),(12,15,24,255)); d=ImageDraw.Draw(img); d.ellipse([112,112,912,912],outline=(56,189,248,255),width=24); d.polygon([(512,215),(747,757),(645,757),(512,389),(379,757),(277,757)],fill=(240,248,255,255)); img.save("assets/AppIcon1024.png","PNG")'
+      - name: Build Luau
+        run: git clone --depth 1 https://github.com/luau-lang/luau.git third_party/luau && cmake -S third_party/luau -B third_party/luau/build-ios -G Xcode -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_ARCHITECTURES=arm64 -DLUAU_BUILD_CLI=OFF -DLUAU_BUILD_TESTS=OFF && cmake --build third_party/luau/build-ios --config Release --target Luau.Compiler Luau.Ast Luau.VM
+      - name: Compile Dylib
+        run: cmake -S . -B build -G Xcode && cmake --build build --config Release CODE_SIGNING_ALLOWED=NO && cp build/Release-iphoneos/rbx_ios_exec.framework/rbx_ios_exec rbx_ios_exec.dylib && install_name_tool -id "@executable_path/Frameworks/rbx_ios_exec.dylib" rbx_ios_exec.dylib
+      - name: Upload Bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: AetherFlow-KSign-ESign-Bundle
+          path: |
+            rbx_ios_exec.dylib
+            assets/AppIcon1024.png
