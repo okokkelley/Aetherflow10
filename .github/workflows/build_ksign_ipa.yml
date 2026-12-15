@@ -5,17 +5,18 @@ on:
     branches: [ main, master ]
 jobs:
   build-ios:
-    runs-on: macos-latest
+    runs-on: macos-26
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - name: Organize Files
         run: mkdir -p include src scripts assets && mv -f *.hpp *.h include/ 2>/dev/null || true && mv -f *.cpp *.mm src/ 2>/dev/null || true && mv -f dump_offsets.py scripts/ 2>/dev/null || true
       - name: Generate Icon
-        run: python3 -c 'from PIL import Image, ImageDraw; img=Image.new("RGBA",(1024,1024),(12,15,24,255)); d=ImageDraw.Draw(img); d.ellipse([112,112,912,912],outline=(56,189,248,255),width=24); d.polygon([(512,215),(747,757),(645,757),(512,389),(379,757),(277,757)],fill=(240,248,255,255)); img.save("assets/AppIcon1024.png","PNG")'
+        run: python3 -m pip install -q pillow && python3 -c 'from PIL import Image, ImageDraw; img=Image.new("RGBA",(1024,1024),(12,15,24,255)); d=ImageDraw.Draw(img); d.ellipse([112,112,912,912],outline=(56,189,248,255),width=24); d.polygon([(512,215),(747,757),(645,757),(512,389),(379,757),(277,757)],fill=(240,248,255,255)); img.save("assets/AppIcon1024.png","PNG")'
       - name: Build Luau
         run: git clone --depth 1 https://github.com/luau-lang/luau.git third_party/luau && cmake -S third_party/luau -B third_party/luau/build-ios -G Xcode -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_ARCHITECTURES=arm64 -DLUAU_BUILD_CLI=OFF -DLUAU_BUILD_TESTS=OFF && cmake --build third_party/luau/build-ios --config Release --target Luau.Compiler Luau.Ast Luau.VM
       - name: Compile Dylib
-        run: cmake -S . -B build -G Xcode && cmake --build build --config Release CODE_SIGNING_ALLOWED=NO && cp build/Release-iphoneos/rbx_ios_exec.framework/rbx_ios_exec rbx_ios_exec.dylib && install_name_tool -id "@executable_path/Frameworks/rbx_ios_exec.dylib" rbx_ios_exec.dylib
+        run: cmake -S . -B build -G Xcode -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_ARCHITECTURES=arm64 && cmake --build build --config Release CODE_SIGNING_ALLOWED=NO && DYLIB=$(find build -name "rbx_ios_exec" -type f | head -n 1) && cp "$DYLIB" rbx_ios_exec.dylib && install_name_tool -id "@executable_path/Frameworks/rbx_ios_exec.dylib" rbx_ios_exec.dylib
       - name: Upload Bundle
         uses: actions/upload-artifact@v4
         with:
