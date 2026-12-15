@@ -5,7 +5,7 @@ on:
     branches: [ main, master ]
 jobs:
   build-ios:
-    runs-on: macos-15
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - name: Organize Files
