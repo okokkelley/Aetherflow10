@@ -3,9 +3,12 @@ on:
   workflow_dispatch:
   push:
     branches: [ main, master ]
+permissions:
+  contents: write
+  actions: write
 jobs:
   build-ios:
-    runs-on: macos-26
+    runs-on: macos-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
